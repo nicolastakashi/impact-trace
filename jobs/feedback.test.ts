@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { migrate } from "../core/db";
-import { CATEGORIES, isoWeek, pendingMondays, verify } from "./feedback";
+import { CATEGORIES, clip, isoWeek, pendingMondays, verify } from "./feedback";
 
 test("feedback keeps only quotes found in your messages and counts markers itself", () => {
   const db = new Database(":memory:", { strict: true });
@@ -161,4 +161,11 @@ test("the schema accepts only category ids, so a pattern is never dropped for it
   expect(schema.properties.patterns.items.properties.category.enum).toEqual(ids("pattern"));
   expect(schema.properties.strength.properties.category.enum).toEqual(ids("strength"));
   expect(schema.properties.experiment.properties.pattern.enum).toEqual(ids("pattern"));
+});
+
+test("a long message reaches the model clipped, so 8 weeks fit in its input", () => {
+  const pasted = "x".repeat(5000);
+  expect(clip(pasted)).toHaveLength(1001);
+  expect(clip(pasted).endsWith("…")).toBe(true);
+  expect(clip("short stays whole")).toBe("short stays whole");
 });

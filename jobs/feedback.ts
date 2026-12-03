@@ -133,6 +133,13 @@ function projectsWorkedOn(db: Database, weeks: string[]) {
   return [...names];
 }
 
+// Long messages (a pasted log, a spec) filled half the input and pushed 8 weeks past the model's
+// 1M-token limit. The start says how you write; quotes still verify against the full text.
+// ponytail: fixed cap, size the window by tokens if the input grows past it again.
+const MESSAGE_CHARS = 1000;
+export const clip = (text: string) =>
+  text && text.length > MESSAGE_CHARS ? `${text.slice(0, MESSAGE_CHARS)}…` : text;
+
 export function emit(db: Database, week: string) {
   const weeks = windowWeeks(db, week);
   const messages = messagesIn(db, weeks);
@@ -155,7 +162,7 @@ export function emit(db: Database, week: string) {
       week: message.week,
       at: message.at,
       channel: message.channel,
-      text: message.text,
+      text: clip(message.text),
     })),
     previous: previous(db, week, weeks, messages),
     verdicts: db
