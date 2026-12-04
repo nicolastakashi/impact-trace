@@ -17,7 +17,7 @@ for example `2026-W42`.
 ## 2. Issues
 
 Call `list_issues` with `assignee: "me"`, `updatedAt: "<Monday>"`, `limit: 250`,
-`fields: ["title","url","statusType","completedAt","project","projectMilestone"]`.
+`fields: ["title","url","statusType","completedAt","project","projectId","projectMilestone"]`.
 
 Page with `cursor` until `hasNextPage` is false. `pages_read` is how many calls you made.
 Stopping early is the one mistake that matters here: rows on a later page are silently
@@ -36,14 +36,16 @@ For each `completed` issue whose `completedAt` falls inside the window, call `ge
 with `fields: ["attachments"]` and add `{id, urls}` to `attachments`, with every
 attachment `url`. Use `[]` for an issue that has none.
 
-`project_name` and `milestone_name` are the names exactly as Linear returns them.
+`project_name` and `milestone_name` are the names exactly as Linear returns them. `project_id`
+is `projectId` as Linear returns it: two teams can have projects with the same name.
 
 ## 3. Projects
 
-For each distinct non-null `project_name` among the issues that got an `attachments` entry
-or are open, call `list_projects` with `query: <name>`,
-`includeMilestones: true`, `fields: ["name","url","status","lead","milestones"]`.
-Take the row whose name matches exactly. Copy its `id` (the `P-...` identifier), `url`,
+For each distinct non-null `project_id` among the issues that got an `attachments` entry
+or are open, call `list_projects` with `query: <that issue's project_name>`,
+`includeMilestones: true`, `fields: ["uuid","name","url","status","lead","milestones"]`.
+Take the row whose `uuid` equals the `project_id`, never another row with the same name.
+Copy its `id` (the `P-...` identifier), `uuid`, `url`,
 `status.name`, `lead.name` (or `null`), and each milestone's `id`, `name`, `progress`
 as a number without `%`, and `targetDate`. Skip milestone descriptions.
 

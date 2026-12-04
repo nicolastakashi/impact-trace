@@ -54,6 +54,7 @@ export function build(now = new Date()) {
         projects: [
           {
             id: "P-EXP",
+            uuid: "u-exp",
             name: "Exports API",
             url: "https://linear.app/acme/project/exports",
             status: "Started",
@@ -64,6 +65,7 @@ export function build(now = new Date()) {
           },
           {
             id: "P-ALR",
+            uuid: "u-alr",
             name: "Alert routing",
             url: "https://linear.app/acme/project/alerts",
             status: "Started",
@@ -79,6 +81,7 @@ export function build(now = new Date()) {
             status_type: "completed",
             completed_at: at(1),
             project_name: "Exports API",
+            project_id: "u-exp",
             milestone_name: "Batch exports",
           },
         ],

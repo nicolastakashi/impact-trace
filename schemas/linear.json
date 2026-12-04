@@ -1,12 +1,6 @@
 {
   "type": "object",
-  "required": [
-    "week",
-    "pages_read",
-    "issues",
-    "attachments",
-    "projects"
-  ],
+  "required": ["week", "pages_read", "issues", "attachments", "projects"],
   "properties": {
     "week": {
       "type": "string",
@@ -27,6 +21,7 @@
           "status_type",
           "completed_at",
           "project_name",
+          "project_id",
           "milestone_name"
         ],
         "properties": {
@@ -52,22 +47,16 @@
             ]
           },
           "completed_at": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "project_name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
+          },
+          "project_id": {
+            "type": ["string", "null"]
           },
           "milestone_name": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           }
         }
       }
@@ -76,10 +65,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": [
-          "id",
-          "urls"
-        ],
+        "required": ["id", "urls"],
         "properties": {
           "id": {
             "type": "string",
@@ -98,16 +84,12 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": [
-          "id",
-          "name",
-          "url",
-          "status",
-          "lead",
-          "milestones"
-        ],
+        "required": ["id", "uuid", "name", "url", "status", "lead", "milestones"],
         "properties": {
           "id": {
+            "type": "string"
+          },
+          "uuid": {
             "type": "string"
           },
           "name": {
@@ -120,21 +102,13 @@
             "type": "string"
           },
           "lead": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "milestones": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": [
-                "id",
-                "name",
-                "progress",
-                "target_date"
-              ],
+              "required": ["id", "name", "progress", "target_date"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -143,16 +117,10 @@
                   "type": "string"
                 },
                 "progress": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
+                  "type": ["number", "null"]
                 },
                 "target_date": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 }
               }
             }

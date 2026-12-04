@@ -303,18 +303,23 @@ function weekTotal(step: Step, kind: string, payload: unknown) {
   });
 }
 
-// Projects and milestones, then their ids by name, so issues can point at them.
+// Projects and milestones, then their ids by Linear uuid, so issues can point at them.
+// Linear allows one name in many teams; the name is unique here, so a clash gets its team.
+// ponytail: a clash on the "Name (TEAM)" form too still fails; add a counter if that happens.
 function saveProjects(step: Step, projects: any[]) {
   const projectId = new Map<string, string>();
   const milestoneId = new Map<string, string>();
+  const taken = step.db.query("SELECT 1 FROM projects WHERE name = ? AND id != ?");
   for (const project of projects) {
+    const team = project.id.split("-")[1];
+    const name = taken.get(project.name, project.id) ? `${project.name} (${team})` : project.name;
     step.db
       .query(
         `INSERT INTO projects (id, name, url, lead, status, updated_at) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET name=excluded.name, url=excluded.url, lead=excluded.lead, status=excluded.status, updated_at=excluded.updated_at`,
       )
-      .run(project.id, project.name, project.url, project.lead, project.status, step.now);
-    projectId.set(project.name, project.id);
+      .run(project.id, name, project.url, project.lead, project.status, step.now);
+    projectId.set(project.uuid, project.id);
     for (const milestone of project.milestones) {
       step.db
         .query(
@@ -347,8 +352,8 @@ function ingestLinear(step: Step, out: any) {
     const done = completedIn(issue, week);
     if (seen.has(issue.id) || !(done || (current && OPEN.has(issue.status_type)))) continue;
     seen.add(issue.id);
-    const issueProjectId = issue.project_name ? (projectId.get(issue.project_name) ?? null) : null;
-    if (issue.project_name && !issueProjectId)
+    const issueProjectId = issue.project_id ? (projectId.get(issue.project_id) ?? null) : null;
+    if (issue.project_id && !issueProjectId)
       console.warn(
         `linear: ${issue.id} names project "${issue.project_name}", which was not collected`,
       );
