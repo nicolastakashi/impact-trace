@@ -34,6 +34,7 @@ test("ingest resolves links, is idempotent and flags dropped rows", () => {
       projects: [
         {
           id: "P-ACME-1",
+          uuid: "u-exports",
           name: "Exports",
           url: "https://linear.app/p",
           status: "Completed",
@@ -49,6 +50,7 @@ test("ingest resolves links, is idempotent and flags dropped rows", () => {
           status_type: "completed",
           completed_at: "2026-10-14T07:57:35Z",
           project_name: "Exports",
+          project_id: "u-exports",
           milestone_name: "Safe delete",
         },
         {
@@ -58,6 +60,7 @@ test("ingest resolves links, is idempotent and flags dropped rows", () => {
           status_type: "completed",
           completed_at: "2026-10-14T12:40:28Z",
           project_name: "Exports",
+          project_id: "u-exports",
           milestone_name: null,
         },
         {
@@ -67,6 +70,8 @@ test("ingest resolves links, is idempotent and flags dropped rows", () => {
           status_type: "completed",
           completed_at: "2026-08-19T15:31:35Z",
           project_name: null,
+          project_id: null,
+          project_id: null,
           milestone_name: null,
         },
       ],
@@ -639,6 +644,7 @@ test("an open issue moves to the latest week, unless you reviewed the week it is
     status_type: "started",
     completed_at: null,
     project_name: null,
+    project_id: null,
     milestone_name: null,
   });
   writeFileSync(
@@ -660,4 +666,55 @@ test("an open issue moves to the latest week, unless you reviewed the week it is
     (db.query("SELECT week FROM events WHERE id = ?").get(id) as any).week;
   expect(weekOf("linear:ACME-7")).toBe("2026-W42");
   expect(weekOf("linear:ACME-8")).toBe(thisWeek);
+});
+
+test("projects with the same name in two teams both save, and issues keep their own", () => {
+  const db = new Database(":memory:", { strict: true });
+  migrate(db);
+  db.run("INSERT INTO projects (id, name, updated_at) VALUES ('P-INS-1', 'Fastlane', 'now')");
+  const directory = mkdtempSync(join(tmpdir(), "it-"));
+  const project = (id: string, uuid: string) => ({
+    id,
+    uuid,
+    name: "Fastlane",
+    url: `https://linear.app/${id}`,
+    status: "Started",
+    lead: null,
+    milestones: [],
+  });
+  const done = (id: string, uuid: string) => ({
+    id,
+    title: id,
+    url: `https://linear.app/${id}`,
+    status_type: "completed",
+    completed_at: "2026-10-14T10:00:00Z",
+    project_name: "Fastlane",
+    project_id: uuid,
+    milestone_name: null,
+  });
+  writeFileSync(
+    join(directory, "linear.run.json"),
+    JSON.stringify({
+      is_error: false,
+      session_id: "s3",
+      structured_output: {
+        week: "2026-W42",
+        pages_read: 1,
+        projects: [project("P-AIP-2", "u-aip"), project("P-INS-1", "u-ins")],
+        issues: [done("AIP-1", "u-aip"), done("INS-1", "u-ins")],
+        attachments: [],
+      },
+    }),
+  );
+  ingestWeek(db, directory, "2026-W42", ME);
+  expect(db.query("SELECT id, name FROM projects ORDER BY id").all()).toEqual([
+    { id: "P-AIP-2", name: "Fastlane (AIP)" },
+    { id: "P-INS-1", name: "Fastlane" },
+  ]);
+  expect(
+    db.query("SELECT id, project_id FROM events WHERE source = 'linear' ORDER BY id").all(),
+  ).toEqual([
+    { id: "linear:AIP-1", project_id: "P-AIP-2" },
+    { id: "linear:INS-1", project_id: "P-INS-1" },
+  ]);
 });
