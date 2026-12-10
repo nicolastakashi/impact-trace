@@ -36,6 +36,17 @@ collect() { # source tools [skill args]: the raw file is named after the source
     < /dev/null > "$out/$1.run.json"
 }
 
+# GitHub's secondary rate limit trips when a run closes several weeks back to back, and it
+# clears in about a minute: wait and try again before failing the week.
+gh() {
+  local result try
+  for try in 1 2 3; do
+    result=$(command gh "$@") && { [ -z "$result" ] || printf '%s\n' "$result"; return; }
+    [ "$try" = 3 ] || { echo "gh failed, try $try of 3, waiting 60s" >&2; sleep 60; }
+  done
+  return 1
+}
+
 # Searched before the collection, so a review submitted while it runs cannot make it look
 # short: ingest takes these as a floor.
 gh search prs --reviewed-by "$login" --updated ">=$monday" --limit 1000 \
