@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { migrate } from "../core/db";
-import { CATEGORIES, clip, isoWeek, pendingMondays, verify } from "./feedback";
+import { CATEGORIES, clip, fit, isoWeek, pendingMondays, verify } from "./feedback";
 
 test("feedback keeps only quotes found in your messages and counts markers itself", () => {
   const db = new Database(":memory:", { strict: true });
@@ -168,4 +168,11 @@ test("a long message reaches the model clipped, so 8 weeks fit in its input", ()
   expect(clip(pasted)).toHaveLength(1001);
   expect(clip(pasted).endsWith("…")).toBe(true);
   expect(clip("short stays whole")).toBe("short stays whole");
+});
+
+test("when messages pass the budget, the oldest go first and the newest stay", () => {
+  const messages = [1, 2, 3, 4].map((order) => ({ order, text: "x".repeat(90) }));
+  const size = JSON.stringify(messages[0]).length;
+  expect(fit(messages, size * 2).map((message) => message.order)).toEqual([3, 4]);
+  expect(fit(messages, size * 4)).toEqual(messages);
 });

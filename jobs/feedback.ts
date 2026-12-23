@@ -135,10 +135,21 @@ function projectsWorkedOn(db: Database, weeks: string[]) {
 
 // Long messages (a pasted log, a spec) filled half the input and pushed 8 weeks past the model's
 // 1M-token limit. The start says how you write; quotes still verify against the full text.
-// ponytail: fixed cap, size the window by tokens if the input grows past it again.
 const MESSAGE_CHARS = 1000;
 export const clip = (text: string) =>
   text && text.length > MESSAGE_CHARS ? `${text.slice(0, MESSAGE_CHARS)}…` : text;
+
+// A busy week still pushed 8 weeks past the limit: past runs show about 1.45 tokens per character,
+// so the oldest messages go until the rest fit, and this week always does.
+// ponytail: measured ratio, count tokens with the API if a run passes the limit again.
+const MESSAGES_BUDGET = 550_000;
+export function fit<T>(items: T[], budget = MESSAGES_BUDGET) {
+  const sizes = items.map((item) => JSON.stringify(item).length);
+  let size = sizes.reduce((sum, item) => sum + item, 0);
+  let start = 0;
+  while (size > budget) size -= sizes[start++];
+  return items.slice(start);
+}
 
 export function emit(db: Database, week: string) {
   const weeks = windowWeeks(db, week);
@@ -158,12 +169,14 @@ export function emit(db: Database, week: string) {
       look_for,
       not,
     })),
-    messages: messages.map((message) => ({
-      week: message.week,
-      at: message.at,
-      channel: message.channel,
-      text: clip(message.text),
-    })),
+    messages: fit(
+      messages.map((message) => ({
+        week: message.week,
+        at: message.at,
+        channel: message.channel,
+        text: clip(message.text),
+      })),
+    ),
     previous: previous(db, week, weeks, messages),
     verdicts: db
       .query(
