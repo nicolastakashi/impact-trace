@@ -51,10 +51,15 @@ gh() {
 # short: ingest takes these as a floor.
 gh search prs --reviewed-by "$login" --updated ">=$monday" --limit 1000 \
   --json author --jq "[.[]|select(.author.login!=\"$login\")]|length" > "$out/reviews.expected"
-# PRs that asked you or your teams, or that you reviewed; and your teams, for the ingest filter.
-{ gh search prs --review-requested "$login" --updated ">=$monday" --limit 1000 --json url,author
-  gh search prs --reviewed-by "$login" --updated ">=$monday" --limit 1000 --json url,author; } |
-  jq -s "[add[]|select(.author.login!=\"$login\")|.url]|unique|length" > "$out/requests.expected"
+# PRs that asked you or your teams, or that you reviewed. A request added or removed while the
+# collection runs moves a PR in or out of the search, so the floor is the PRs in the search
+# before and after it.
+requested() {
+  { gh search prs --review-requested "$login" --updated ">=$monday" --limit 1000 --json url,author
+    gh search prs --reviewed-by "$login" --updated ">=$monday" --limit 1000 --json url,author; } |
+    jq -s "[add[]|select(.author.login!=\"$login\")|.url]|unique"
+}
+requested > "$out/requests.before.json"
 
 collect linear "$linear_tools"
 collect github "$github_tools" "$login ${orgs:--}"
@@ -81,6 +86,9 @@ gh search prs --author "$login" --merged --merged-at "$monday..$sunday" --limit 
 gh search prs --author "$login" --created "$monday..$sunday" --limit 200 \
   --json repository --jq "[.[]|select(.repository.nameWithOwner|startswith(\"$login/\")|not)]|length" \
   > "$out/github_opened.expected"
+requested | jq --slurpfile before "$out/requests.before.json" '$before[0] - ($before[0] - .) | length' \
+  > "$out/requests.expected"
+# Your teams, for the ingest filter.
 gh api --paginate user/teams --jq '.[]|"team:\(.organization.login)/\(.slug)"' > "$out/teams.txt"
 
 # Exit 2 is a short count: what was stored still gets projects and labels, and the week ends
