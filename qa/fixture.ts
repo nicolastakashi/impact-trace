@@ -1,5 +1,5 @@
 // A fictional impact-trace database for QA, built through the real ingest code.
-// Usage: bun qa/fixture.ts   →   qa/.data/fixture.db and fixture-config.json
+// Usage: bun qa/fixture.ts   →   qa/.data/fixture.db, empty.db and fixture-config.json
 // Weeks are the last 4 up to today, so "this week" and "this quarter" always exist.
 // Claude's labels on every thread; you decided all weeks but this one, so Review has work and
 // North and Trace show these threads, not the sample.
@@ -355,6 +355,8 @@ export function build(now = new Date()) {
     now,
   );
   db.close();
+  // A new year: the tables, nothing collected yet.
+  open(join(OUT, "empty.db")).close();
   writeFileSync(join(OUT, "fixture-config.json"), JSON.stringify(ME, null, 2) + "\n");
 }
 

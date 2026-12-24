@@ -292,3 +292,8 @@ test("a short run says which sources; a full run says nothing", async ({ page, v
     "github, slack_own_2",
   );
 });
+
+test("a new year with nothing collected opens Review on its note", async ({ page, view }) => {
+  await view("review", "empty.db");
+  await expect(page.getByText("No suggested threads yet.")).toBeVisible();
+});

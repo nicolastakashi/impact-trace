@@ -56,9 +56,8 @@ const GET: Record<string, (params: URLSearchParams) => Response> = {
       params.get("week") ??
       undecided?.[0] ??
       (db.query("SELECT max(week) latest FROM labels").get() as any).latest;
-    return WEEK.test(week ?? "")
-      ? Response.json(review(week))
-      : Response.json({ week: null, weeks: [], threads: [] });
+    // No week yet (a new year): the same shape, no threads, so the page still has its lists.
+    return Response.json(review(WEEK.test(week ?? "") ? week : null));
   },
   // Same data as North, as JSON, for jobs/facts.ts. No sample: facts are only ever yours.
   "/api/facts": () => {

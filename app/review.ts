@@ -30,12 +30,12 @@ const labelsFrom = (rows: any[], source: string) =>
     rows.filter((row) => row.source === source).map((row) => [row.field, row.value]),
   );
 
-export function review(week: string) {
+export function review(week: string | null) {
   const links = goalLinks();
   return {
     week,
     weeks: labeled().reverse(),
-    threads: reviewThreads(db, week).map((thread) => {
+    threads: (week ? reviewThreads(db, week) : []).map((thread) => {
       const labels = labelsOf(db, thread);
       return {
         ...thread,
@@ -47,7 +47,7 @@ export function review(week: string) {
     goals: db.query("SELECT id, title, kind FROM goals ORDER BY kind = 'personal', id").all(),
     projects: liveProjects(),
     pending: pending(),
-    shortSources: shortSources(week),
+    shortSources: week ? shortSources(week) : [],
   };
 }
 
