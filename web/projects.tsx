@@ -26,6 +26,12 @@ const KINDS = [
   ["topic", "Topics"],
 ];
 
+// A topic with a Linear project merged in shows under Linear too.
+const shownFor = (filter: string, project: Data) =>
+  filter === "all" ||
+  project.kind === filter ||
+  (filter === "linear" && project.merged.some((merged: Data) => merged.kind === "linear"));
+
 const threadCount = (project: Data) =>
   Object.values(project.weeks).reduce((sum: number, list: Data) => sum + list.length, 0);
 
@@ -207,7 +213,7 @@ function ProjectList({
   run: Run;
 }) {
   const projects = data.projects
-    .filter((project: Data) => filter === "all" || project.kind === filter)
+    .filter((project: Data) => shownFor(filter, project))
     .map((project: Data) => ({ ...project, total: threadCount(project) }))
     .sort(
       (left: Data, right: Data) => right.total - left.total || left.name.localeCompare(right.name),

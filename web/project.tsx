@@ -357,7 +357,6 @@ function ThreadItem({
 function Project({ projectId }: { projectId: string }) {
   const [id, setId] = useState(projectId);
   const [data, setData] = useState<Data>(null);
-  const [allProjects, setAllProjects] = useState<Data[]>([]);
   const [missing, setMissing] = useState(false);
   const [openThreads, setOpenThreads] = useState(new Set<string>());
   const [showDiscarded, setShowDiscarded] = useState(false);
@@ -374,7 +373,6 @@ function Project({ projectId }: { projectId: string }) {
       setId(loaded.into);
       return load(loaded.into);
     }
-    setAllProjects((await (await fetch("/api/project-threads")).json()).projects);
     setData(loaded);
   }
   useEffect(() => {
@@ -438,7 +436,7 @@ function Project({ projectId }: { projectId: string }) {
   const todo = live.filter((thread: Data) => !thread.decided).length;
   const liveIn = (week: string) => live.filter((thread: Data) => thread.week === week).length;
   const max = Math.max(1, ...data.weeks.map(liveIn));
-  const others = allProjects.filter((other: Data) => other.id !== project.id);
+  const others = data.others;
   const weeks = data.weeks.filter((week: string) =>
     shown.some((thread: Data) => thread.week === week),
   );

@@ -84,6 +84,36 @@ test("merge another project in, then split it out", async ({ page, view, request
   expect((await get(request)).sources.map((source: any) => source.name)).toEqual(["Exports API"]);
 });
 
+test("a topic links a Linear project with no threads and keeps its name", async ({
+  page,
+  view,
+  request,
+}) => {
+  await topic(request);
+  await view("project?id=topic%3Adocs-work");
+  await page.getByRole("button", { name: "＋ merge another project in" }).click();
+  await page
+    .getByRole("combobox", { name: "Project to merge in" })
+    .selectOption({ label: "Alert routing" });
+  await page.getByRole("button", { name: "merge Alert routing in" }).click();
+  await expect(toast(page)).toHaveText("Merged Alert routing");
+  await expect(page.getByRole("heading", { level: 1, name: "Docs work" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open in Linear" })).toHaveAttribute(
+    "href",
+    "https://linear.app/acme/project/alerts",
+  );
+  // The Linear filter shows a topic that has a Linear project in it.
+  await view("projects");
+  await page.getByRole("button", { name: "Linear" }).click();
+  await expect(page.getByRole("link", { name: "Docs work" })).toBeVisible();
+  await view("project?id=topic%3Adocs-work");
+  await page.getByRole("button", { name: "split out" }).click();
+  await expect(toast(page)).toHaveText("Split out again");
+  expect((await get(request, "topic:docs-work")).sources.map((source: any) => source.name)).toEqual(
+    ["Docs work"],
+  );
+});
+
 test("switch the goals it serves", async ({ page, view, request }) => {
   await view(EXPORTS_ROUTE);
   await expect(page.getByRole("link", { name: "no goals yet · add one →" })).toHaveAttribute(
