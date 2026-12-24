@@ -3,8 +3,8 @@ import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const DATA = join(import.meta.dirname, ".data");
-// Every test starts from the fixture. The server reopens the database on each request.
-export const test = base.extend<{ view: (route: string) => Promise<void> }>({
+// Every test starts from the fixture; view(route, "empty.db") swaps in another. The server reopens the database on each request.
+export const test = base.extend<{ view: (route: string, db?: string) => Promise<void> }>({
   view: async ({ page, baseURL }, use) => {
     mkdirSync(join(DATA, "live"), { recursive: true });
     for (const file of ["impact.db-journal", "impact.db-wal"])
@@ -27,7 +27,8 @@ export const test = base.extend<{ view: (route: string) => Promise<void> }>({
       if (response.status() >= 400 && !path.startsWith("/api/"))
         errors.push(`${response.status()} ${path}`);
     });
-    await use(async (route) => {
+    await use(async (route, db) => {
+      if (db) copyFileSync(join(DATA, db), join(DATA, "live", "impact.db"));
       await page.goto(`${baseURL}#/${route}`);
     });
     expect(errors, "console errors").toEqual([]);
