@@ -61,7 +61,7 @@ The whole app in 73 seconds, narrated, on fictional data:
 
 https://github.com/user-attachments/assets/b3cd33fc-3e32-4802-92e1-dcd2d3fb6645
 
-Claude Code collects the facts from GitHub, Linear, Slack, Calendar and Docs through
+Claude Code collects the facts from GitHub, Linear, Slack, Calendar, Docs and Gemini meeting notes through
 CLIs and MCPs. Code here only validates them, stores them in SQLite, and shows them.
 
 ```
@@ -89,7 +89,7 @@ PRs than `gh` counts on its own.
 
 | Part | Doc |
 |---|---|
-| Collect from 5 sources, checked by code | [collect](docs/collect.md) |
+| Collect from 8 sources, checked by code | [collect](docs/collect.md) |
 | Group events into threads and projects | [threads](docs/threads.md) |
 | Review: Claude suggests, you decide | [review](docs/review.md) |
 | North, Trace and Projects | [views](docs/views.md) |

@@ -1,12 +1,14 @@
 ---
 name: collect-slack
 description: Collect your Slack messages (pass own) or the messages that mention you (pass mention) for one ISO week, as JSON for impact-trace. Read-only.
-argument-hint: "<YYYY-MM-DD of the Monday> <own DAY|mention DAY NAME>"
+argument-hint: "<YYYY-MM-DD of the Monday> <own DAY CURSOR|mention DAY CURSOR NAME>"
 ---
 
 `$ARGUMENTS` is the Monday that starts the week, then the pass: `own` or `mention`, then
-one day (`DAY`, `YYYY-MM-DD`). `mention` also gets your full name (`NAME`, the rest of the arguments).
-Run only that pass. Collect facts, copy, never interpret. Copy, never interpret.
+one day (`DAY`, `YYYY-MM-DD`), then the page cursor (`CURSOR`, `-` for the first page).
+`mention` also gets your full name (`NAME`, the rest of the arguments).
+Run only that pass, and read only that one page: `run.sh` calls you again for the next one.
+Collect facts, copy, never interpret.
 Do not judge which messages matter: the ingest step does that in code. Copy `text`
 exactly as the tool returns it, links and mentions included.
 
@@ -23,15 +25,15 @@ Slack's `after:` and `before:` exclude the day itself.
 Run this only when the pass is `own`.
 
 `slack_search_public_and_private` with `filters: "from:<@SELF> after:AFTER before:BEFORE"`,
-`sort: "timestamp"`, `response_format: "detailed"`, `include_context: false`, `limit: 20`.
+`sort: "timestamp"`, `response_format: "detailed"`, `include_context: false`, `limit: 20`,
+and `cursor: CURSOR` unless CURSOR is `-`.
 
-Page with `cursor` until no cursor comes back. A week is often six or seven pages.
-Stopping early is the mistake that matters: the rows on later pages are lost.
+Make exactly one call. Do not follow the next cursor yourself.
 
 ## 3. Pass `mention`: what others wrote about you
 
 Run this only when the pass is `mention`. Same call with `keywords: ["\"NAME\""]` and `filters: "after:AFTER before:BEFORE"`,
-paged to the end the same way. Bots stay excluded (the default).
+one page the same way. Bots stay excluded (the default).
 
 ## 4. Rows
 
@@ -39,7 +41,9 @@ One row per message, with `pass` set to the pass you ran.
 `channel_name` is the channel as shown (`#team-api`) or `DM` / `Group DM`.
 `ts` is the `Message_ts` value. `permalink` is the link URL.
 
-`pages_read` counts every call. `exhausted` is true only when the last page came back
-without a cursor.
+Copy every row of the page: a page holds up to 20.
+
+`pages_read` is 1. `next_cursor` is the cursor the tool gave for the next page, copied
+exactly, or `""` when none came back. `exhausted` is true only when `next_cursor` is `""`.
 
 Return only the structured output. Nothing else.
