@@ -143,7 +143,7 @@ export function unmerge(body: any) {
 export function projectThreads() {
   const weeks = labeled();
   const mergedInto = db.query(
-    "SELECT p.id, p.name FROM project_merges m JOIN projects p ON p.id = m.from_id WHERE m.into_id = ? ORDER BY p.name",
+    "SELECT p.id, p.name, p.kind FROM project_merges m JOIN projects p ON p.id = m.from_id WHERE m.into_id = ? ORDER BY p.name",
   );
   const byId = new Map(
     liveProjects().map((live) => [
@@ -230,6 +230,8 @@ export function project(id: string) {
       .all(id),
     deleted: !!db.query("SELECT 1 FROM project_deletions WHERE id = ?").get(id),
     sources,
+    // Every project you can merge in or move a thread to, with threads or not.
+    others: liveProjects().filter((other) => other.id !== id),
     weeks,
     threads,
     milestones: db
