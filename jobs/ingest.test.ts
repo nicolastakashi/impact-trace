@@ -718,3 +718,132 @@ test("projects with the same name in two teams both save, and issues keep their 
     { id: "linear:INS-1", project_id: "P-INS-1" },
   ]);
 });
+
+test("a Slack day collected one call per page keeps every page", () => {
+  const message = (index: number) => ({
+    pass: "own",
+    channel_id: "C1",
+    channel_name: "#dev",
+    ts: String(Date.UTC(2026, 9, 13, 8) / 1000 + index * 60),
+    permalink: `https://s/${index}`,
+    author_id: "U1",
+    author_name: "Me",
+    text: `m${index}`,
+  });
+  const page = (rows: number[], next_cursor: string, is_error = false) =>
+    JSON.stringify({
+      session_id: "s1",
+      is_error,
+      total_cost_usd: 0.01,
+      num_turns: 2,
+      structured_output: {
+        week: "2026-W42",
+        self_user_id: "U1",
+        pages_read: 1,
+        exhausted: !next_cursor,
+        next_cursor,
+        messages: rows.map(message),
+      },
+    });
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from }, (_, index) => from + index);
+  const ingestPages = (pages: string[]) => {
+    const directory = mkdtempSync(join(tmpdir(), "pg-"));
+    pages.forEach((text, index) =>
+      writeFileSync(join(directory, `slack_own_2.p${index + 1}.run.json`), text),
+    );
+    const db = new Database(":memory:", { strict: true });
+    migrate(db);
+    const status = ingestWeek(db, directory, "2026-W42", ME).slack_own_2;
+    const run = db.query("SELECT expected, got, cost_usd FROM runs").get();
+    const rows = db.query("SELECT count(*) n FROM events WHERE source = 'slack'").get();
+    return { status, run, rows };
+  };
+
+  expect(
+    ingestPages([page(range(0, 20), "c2"), page(range(20, 40), "c3"), page(range(40, 45), "")]),
+  ).toEqual({ status: "ok", run: { expected: 20, got: 45, cost_usd: 0.03 }, rows: { n: 45 } });
+  // Stopped with a cursor left: the day is not done.
+  expect(ingestPages([page(range(0, 20), "c2")]).status).toBe("count_mismatch");
+  // One failed page fails the day, so the schedule tries it again.
+  expect(ingestPages([page(range(0, 20), "c2"), page([], "", true)]).status).toBe("error");
+});
+
+test("meeting notes link to the calendar meetings that attach them, in their week", () => {
+  const directory = mkdtempSync(join(tmpdir(), "mt-"));
+  const run = (output: object) => JSON.stringify({ session_id: "s1", structured_output: output });
+  const meeting = (id: string, doc: string) => ({
+    id,
+    summary: id,
+    start: "2026-10-13T10:00:00+02:00",
+    end: "2026-10-13T10:30:00+02:00",
+    event_type: "DEFAULT",
+    status: "confirmed",
+    organizer: "a@x",
+    my_response: "accepted",
+    attendees: ["a@x", "me@x"],
+    recurring: false,
+    html_link: `https://calendar/${id}`,
+    urls: [`https://docs.google.com/document/d/${doc}/edit`],
+  });
+  writeFileSync(
+    join(directory, "calendar.run.json"),
+    run({
+      week: "2026-W42",
+      pages_read: 1,
+      exhausted: true,
+      events: [meeting("kickoff", "N1"), meeting("standup", "AGENDA")],
+    }),
+  );
+  const note = (id: string, created_time: string) => ({
+    id,
+    title: `Kickoff - Notes by Gemini ${id}`,
+    url: `https://docs.google.com/document/d/${id}/edit?usp=drivesdk`,
+    created_time,
+    summary: "Picked the export format.",
+    decisions: ["CSV first: the team agreed to ship CSV before Parquet."],
+    next_steps: ["[Blair] Draft the CSV schema."],
+  });
+  writeFileSync(
+    join(directory, "meetings.run.json"),
+    run({
+      week: "2026-W42",
+      pages_read: 1,
+      exhausted: true,
+      notes: [
+        note("N1", "2026-10-13T08:40:00Z"),
+        note("LONE", "2026-10-14T08:40:00Z"),
+        note("OLD", "2026-09-01T08:40:00Z"),
+      ],
+    }),
+  );
+  const db = new Database(":memory:", { strict: true });
+  migrate(db);
+
+  expect(ingestWeek(db, directory, "2026-W42", ME)).toEqual({ calendar: "ok", meetings: "ok" });
+  expect(
+    db
+      .query(
+        "SELECT id, kind, json_extract(payload, '$.text') text FROM events WHERE source = 'meetings' ORDER BY id",
+      )
+      .all(),
+  ).toEqual([
+    {
+      id: "meetings:LONE",
+      kind: "meeting_notes",
+      text: "Picked the export format.\nCSV first: the team agreed to ship CSV before Parquet.",
+    },
+    {
+      id: "meetings:N1",
+      kind: "meeting_notes",
+      text: "Picked the export format.\nCSV first: the team agreed to ship CSV before Parquet.",
+    },
+  ]);
+  expect(db.query("SELECT from_id, to_ref FROM links WHERE relation = 'notes_of'").all()).toEqual([
+    { from_id: "meetings:N1", to_ref: "calendar:kickoff" },
+  ]);
+  expect(threads(db, ["2026-W42"]).find((thread) => thread.includes("meetings:N1"))).toEqual([
+    "meetings:N1",
+    "calendar:kickoff",
+  ]);
+});

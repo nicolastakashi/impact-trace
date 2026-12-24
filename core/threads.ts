@@ -149,7 +149,7 @@ function issueProjectsFromOtherWeeks(
 }
 
 // Alone, these say something; a lone Slack message or meeting rarely does.
-const SOLO = new Set(["slack_mention", "doc_created", "pr_merged"]);
+const SOLO = new Set(["slack_mention", "doc_created", "pr_merged", "meeting_notes"]);
 
 // Who placed an event in its project, firmest first.
 const FIRM = ["human", "linear", "channel", "claude"];

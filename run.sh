@@ -25,6 +25,7 @@ github_tools="Bash(gh search prs:*),Bash(gh api --paginate repos/:*)"
 slack_tools="mcp__claude_ai_Slack__slack_search_public_and_private"
 calendar_tools="mcp__claude_ai_Google_Calendar__list_events"
 drive_tools="mcp__claude_ai_Google_Drive__search_files"
+meetings_tools="mcp__claude_ai_Google_Drive__search_files,mcp__claude_ai_Google_Drive__read_file_content"
 
 collect() { # source tools [skill args]: the raw file is named after the source
   echo "▶ $1 $week"
@@ -34,6 +35,20 @@ collect() { # source tools [skill args]: the raw file is named after the source
     --output-format json \
     --json-schema "$(cat "schemas/${1%%_*}.json")" \
     < /dev/null > "$out/$1.run.json"
+}
+
+# One call per Slack page, the cursor passed on by code: a call that paged by itself read
+# 11 pages and returned the first 20 rows. Ingest joins the pages.
+collect_pages() { # source pass day [name]
+  local page=1 cursor=-
+  rm -f "$out/$1.run.json" "$out/$1".p*.run.json
+  while :; do
+    collect "$1.p$page" "$slack_tools" "$2 $3 $cursor ${4:-}"
+    cursor=$(jq -r '.structured_output.next_cursor // empty' "$out/$1.p$page.run.json")
+    # ponytail: 40 pages (800 rows) a day; past it the day stays flagged as not exhausted.
+    [ -n "$cursor" ] && [ "$page" -lt 40 ] || break
+    page=$((page + 1))
+  done
 }
 
 # GitHub's secondary rate limit trips when a run closes several weeks back to back, and it
@@ -67,17 +82,17 @@ collect github "$github_tools" "$login ${orgs:--}"
 collect reviews "$github_tools" "$login"
 # Who asked you: GitHub keeps a request on the PR timeline, searches only show pending ones.
 collect requests "$github_tools" "$login"
-# One call per pass and per day: a single call skipped the mention pass, and a week in one
-# call came back as its first page only (11 pages read, 20 rows returned).
+# One pass and one day at a time: a single call skipped the mention pass.
 for i in 0 1 2 3 4 5 6; do
   day=$(python3 -c 'import datetime as d,sys; print(d.date.fromisoformat(sys.argv[1])+d.timedelta(int(sys.argv[2])))' "$monday" "$i")
   # A day that has not happened has no messages; Haiku answered those with today's.
   [[ "$day" > "$(date +%F)" ]] && continue
-  collect "slack_own_$((i + 1))" "$slack_tools" "own $day"
-  collect "slack_mention_$((i + 1))" "$slack_tools" "mention $day $name"
+  collect_pages "slack_own_$((i + 1))" own "$day"
+  collect_pages "slack_mention_$((i + 1))" mention "$day" "$name"
 done
 collect calendar "$calendar_tools"
 collect drive "$drive_tools"
+collect meetings "$meetings_tools"
 
 # Independent count for GitHub, to catch rows Claude dropped.
 gh search prs --author "$login" --merged --merged-at "$monday..$sunday" --limit 200 \

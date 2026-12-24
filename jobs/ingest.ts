@@ -28,6 +28,7 @@ const SOURCES = [
   "slack_mention",
   ...SLACK_DAYS,
   "calendar",
+  "meetings",
   "drive",
 ];
 
@@ -116,9 +117,8 @@ export function ingestWeek(db: Database, directory: string, week: string, me: Co
   );
 
   for (const source of SOURCES) {
-    const file = join(directory, `${source}.run.json`);
-    if (!existsSync(file)) continue;
-    const run = readJson(file);
+    const run = readRun(directory, source);
+    if (!run) continue;
     const runId = `${week}:${source}:${run.session_id ?? "unknown"}`;
     const out = run.structured_output;
     let count: Count = { expected: readExpected(directory, source), got: null };
@@ -162,6 +162,34 @@ export function ingestWeek(db: Database, directory: string, week: string, me: Co
   return result;
 }
 
+// A Slack day comes as one file per page: one call that read 11 pages returned only the
+// first page's rows. Older weeks have one file per day.
+function readRun(directory: string, source: string) {
+  const file = join(directory, `${source}.run.json`);
+  if (existsSync(file)) return readJson(file);
+  const pages = [];
+  for (let page = 1; existsSync(join(directory, `${source}.p${page}.run.json`)); page++)
+    pages.push(readJson(join(directory, `${source}.p${page}.run.json`)));
+  if (!pages.length) return null;
+  const outputs = pages.map((page) => page.structured_output);
+  const failed = pages.some((page) => page.is_error) || !outputs.every(Boolean);
+  return {
+    session_id: pages[0].session_id,
+    is_error: failed,
+    total_cost_usd: pages.reduce((sum, page) => sum + (page.total_cost_usd ?? 0), 0),
+    num_turns: pages.reduce((sum, page) => sum + (page.num_turns ?? 0), 0),
+    modelUsage: pages[0].modelUsage,
+    structured_output: failed
+      ? null
+      : {
+          ...outputs[0],
+          pages_read: pages.length,
+          exhausted: !outputs.at(-1).next_cursor,
+          messages: outputs.flatMap((output) => output.messages),
+        },
+  };
+}
+
 // Trust boundary: the shape was enforced by --json-schema, so check only what it cannot.
 // Reviews come from PRs updated since `from`, with every date, so one run covers each week after it.
 function checkWindow(source: string, out: any, week: string) {
@@ -190,6 +218,7 @@ function countRows(
   if (source === "requests") return { expected, got: prsByOthers(out.prs, me) };
   if (source === "calendar") return { expected, got: out.events.length };
   if (source === "drive") return { expected, got: out.files.length };
+  if (source === "meetings") return { expected, got: out.notes.length };
   return countSlack(source, out, week);
 }
 
@@ -288,6 +317,7 @@ function ingestSource(step: Step, source: string, out: any) {
   else if (source === "requests") ingestRequests(step, out);
   else if (source === "calendar") ingestCalendar(step, out);
   else if (source === "drive") ingestDrive(step, out);
+  else if (source === "meetings") ingestMeetings(step, out);
   else ingestSlack(step, out);
 }
 
@@ -414,6 +444,32 @@ function ingestCalendar(step: Step, out: any) {
     // Only typed refs: agendas also carry board and huddle links that would join unrelated threads.
     for (const url of calendarEvent.urls)
       if (referenceOf(url) !== url) step.link(id, referenceOf(url), "agenda");
+  }
+}
+
+// Gemini notes of a meeting: its decisions, linked to the calendar meetings that attach the doc.
+function ingestMeetings(step: Step, out: any) {
+  const meetingsWithDoc = step.db.query(
+    `SELECT from_id FROM links JOIN events ON events.id = from_id
+     WHERE to_ref = ? AND events.source = 'calendar' AND events.week = ?`,
+  );
+  for (const note of out.notes) {
+    if (isoWeek(note.created_time) !== step.week) continue;
+    const doc = referenceOf(note.url);
+    const id = `meetings:${note.id}`;
+    step.event({
+      id,
+      source: "meetings",
+      kind: "meeting_notes",
+      week: step.week,
+      at: note.created_time,
+      title: note.title,
+      url: note.url,
+      payload: { ...note, text: [note.summary, ...note.decisions].join("\n") },
+    });
+    step.link(id, doc, "is");
+    for (const { from_id } of meetingsWithDoc.all(doc, step.week) as any[])
+      step.link(id, from_id, "notes_of");
   }
 }
 

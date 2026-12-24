@@ -1,6 +1,6 @@
 # Collect
 
-One week of your work, from 6 sources, into `data/impact.db`.
+One week of your work, from 8 sources, into `data/impact.db`.
 
 ```
 ╭──────────────╮   ╭──────────────╮   ╭──────────────╮
@@ -15,9 +15,10 @@ One week of your work, from 6 sources, into `data/impact.db`.
 | Reviews | every review you submitted, with its date | `collect-reviews` |
 | Requests | who asked you or your teams for a review, with its date | `collect-requests` |
 | Linear | your issues and their projects | `collect-linear` |
-| Slack | your messages and mentions of you, one call per day each | `collect-slack` |
+| Slack | your messages and mentions of you, one call per page | `collect-slack` |
 | Calendar | meetings with someone else that you did not decline | `collect-calendar` |
 | Drive | docs you own, created or changed that week | `collect-drive` |
+| Meetings | the summary, decisions and next steps of your meetings' Gemini notes | `collect-meetings` |
 
 ## Why it works this way
 
@@ -36,8 +37,12 @@ One week of your work, from 6 sources, into `data/impact.db`.
 - **Asked you, or asked your team.** A request that names you and a CODEOWNERS request to
   your team are two numbers. Since W36: 32 PRs still wait on you, 722 on you or a team.
   Search shows only requests still open, so the PR timeline gives the date of each one.
-- **Slack in small calls.** A week in one call came back as its first page: 11 pages read,
-  20 rows returned. Code checks that the rows fill all but the last two pages read (the
-  last can come back empty), and drops rows from other days.
+- **Slack one page per call.** A day in one call read 11 pages and returned the first 20
+  rows. Now `run.sh` passes each next cursor itself and ingest joins the pages. Code checks
+  that the rows fill all but the last two pages (the last can come back empty), and drops
+  rows from other days.
+- **Decisions from meetings.** Gemini notes created in the week become `meeting_notes`
+  events, linked to the calendar meeting that attaches the notes doc, so a meeting and what
+  it decided show in one thread.
 
 Code: `run.sh`, `.claude/skills/collect-*`, `jobs/ingest.ts`. Next: [threads](threads.md).
